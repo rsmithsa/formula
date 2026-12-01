@@ -42,6 +42,7 @@ type ArrayFunctionsTests () =
         Assert.AreEqual(ValueArray([| Number(1.0); Number(0.0); Number(1.0); Number(7.0) |]), functionImplementation.Execute (List.toArray [Text("<>"); Number(5.0); Number(5.0); Number(1.0); ValueArray([| Number(0.0);  Number(1.0); Number(7.0) |])]))
 
         Assert.AreEqual(ValueArray([| Number(5.0); Number(1.0); Number(0.0); Number(1.0); Number(7.0) |]), functionImplementation.Execute (List.toArray [Text(""); Number(5.0); Number(5.0); Number(1.0); ValueArray([| Number(0.0);  Number(1.0); Number(7.0) |])]))
+        Assert.AreEqual(ValueArray([| Number(5.0); Number(1.0); Number(0.0); Number(1.0); Number(7.0) |]), functionImplementation.Execute (List.toArray [Boolean(false); Number(5.0); Number(5.0); Number(1.0); ValueArray([| Number(0.0);  Number(1.0); Number(7.0) |])]))
         Assert.AreEqual(ValueArray([| Number(5.0); Number(1.0); Number(0.0); Number(1.0); Number(7.0) |]), functionImplementation.Execute (List.toArray [Text("nonsense"); Number(5.0); Number(5.0); Number(1.0); ValueArray([| Number(0.0);  Number(1.0); Number(7.0) |])]))
 
         Assert.AreEqual(ValueArray([| |]), functionImplementation.Execute (List.toArray [Text("nonsense"); Number(5.0) ]))

@@ -46,6 +46,17 @@ type FunctionValidatorTests () =
             Assert.Fail(msg)
 
     [<TestMethod>]
+    member this.TestMissingFunctionNoPositionParseTree () =
+        let result = parseFormulaString "NOTAFUNC()"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let errors = getSimpleErrorList (validateFunctions (TestHelper.stripPositions ast) DefaultFunctionProvider.Instance [])
+            let expected = [ Identifier("NOTAFUNC") ]
+            Assert.AreEqual(expected, errors);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
     member this.TestMissingFunctionArgs () =
         let result = parseFormulaString "SUM([A]|1:1|) + [B]|42| / NOTAFUNC([A]|1:1|, 12, [B]|42|)"
         match result with

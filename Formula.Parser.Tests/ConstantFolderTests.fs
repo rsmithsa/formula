@@ -635,7 +635,7 @@ type ConstantFolderTests () =
             
     [<TestMethod>]
     member this.TestFoldFunctionOfFunction3UsingProvider () =
-        let result = parseFormulaString "SQRT(4)"
+        let result = parseFormulaString "SQRT(SQRT(16))"
         match result with
         | Success (ast, userState, endPos) ->
             let folded = TestHelper.stripPositions (foldConstantsFunctions ast DefaultFunctionProvider.Instance)
@@ -643,7 +643,40 @@ type ConstantFolderTests () =
             Assert.AreEqual(expected, folded);
         | Failure (msg, error, userState) ->
             Assert.Fail(msg)
-            
+    
+    [<TestMethod>]
+    member this.TestFoldNonDeterministicFunctionUsingProvider () =
+        let result = parseFormulaString "RAND()"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let folded = TestHelper.stripPositions (foldConstantsFunctions ast StochasticFunctionProvider.Instance)
+            let expected = { Item = Function({ Item = Identifier("RAND") }, []) } :> IAstItem<expr>
+            Assert.AreEqual(expected, folded);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestFoldNonDeterministicFunctionWithParametersUsingProvider () =
+        let result = parseFormulaString "RANDBETWEEN(1 + 2, 3 + 5)"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let folded = TestHelper.stripPositions (foldConstantsFunctions ast StochasticFunctionProvider.Instance)
+            let expected = { Item = Function({ Item = Identifier("RANDBETWEEN") }, [ { Item = Constant({ Item = Number(1.0 + 2.0) }) }; { Item = Constant({ Item = Number(3.0 + 5.0) }) } ]) } :> IAstItem<expr>
+            Assert.AreEqual(expected, folded);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestFoldNonDeterministicFunctionOfFunctionUsingProvider () =
+        let result = parseFormulaString "RANDBETWEEN(RAND(), SQRT(4) + 2)"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let folded = TestHelper.stripPositions (foldConstantsFunctions ast (CompositeFunctionProvider([StochasticFunctionProvider.Instance; DefaultFunctionProvider.Instance ])))
+            let expected = { Item = Function({ Item = Identifier("RANDBETWEEN") }, [ { Item = Function({ Item = Identifier("RAND") }, []) }; { Item = Constant({ Item = Number(4.0) }) } ]) } :> IAstItem<expr>
+            Assert.AreEqual(expected, folded);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+    
     [<TestMethod>]
     member this.TestFoldCoalesce () =
         let result = parseFormulaString "(5 / 1) ?? (-1 * (42 + null))"

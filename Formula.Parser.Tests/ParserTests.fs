@@ -20,7 +20,8 @@ type ParserTests () =
 
     [<TestMethod>]
     member this.TestParseFailure () =
-        Assert.ThrowsExactly<ParserException>(Action(fun x -> parseFormula "+" |> ignore)) |> ignore
+        let ex = Assert.ThrowsExactly<ParserException>(Action(fun x -> parseFormula "+" |> ignore))
+        Assert.AreEqual(0L, ex.ParserError.Position.Index)
 
     [<TestMethod>]
     member this.TestParseNumberConstant () =

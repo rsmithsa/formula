@@ -540,6 +540,16 @@ type ILCompilerTests () =
             Assert.Fail(msg)
 
     [<TestMethod>]
+    member this.TestCompileWildcardNoMatch () =
+        let result = parseFormulaString "SUM({Z*})"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value: float option = (compileFormula ast).Invoke(varMap, DefaultFunctionProvider.Instance)
+            Assert.AreEqual(None, value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
     member this.TestCompileWildcardWithIndex () =
         let result = parseFormulaString "SUM({V*}|1|)"
         match result with

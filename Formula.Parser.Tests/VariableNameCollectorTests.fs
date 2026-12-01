@@ -41,6 +41,11 @@ type VariableNameCollectorTests () =
         CollectionAssert.AreEqual([| "B"; "A"; "C" |], target.ToArray())
 
     [<TestMethod>]
+    member this.TestEmptyCollector () =
+        use target = PooledNameCollector.Rent()
+        Assert.AreEqual([||], target.ToArray())
+
+    [<TestMethod>]
     member this.TestProviderDuplicatesArePreserved () =
         // Whether MatchNames reports a name more than once is the provider's decision.
         let provider =

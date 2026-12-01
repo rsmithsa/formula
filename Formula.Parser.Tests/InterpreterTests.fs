@@ -541,6 +541,16 @@ type InterpreterTests () =
             Assert.Fail(msg)
 
     [<TestMethod>]
+    member this.TestInterpretWildcardNoMatch () =
+        let result = parseFormulaString "SUM({Z*})"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
+            Assert.AreEqual(None, value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
     member this.TestInterpretWildcardWithIndex () =
         let result = parseFormulaString "SUM({V*}|1|)"
         match result with

@@ -149,31 +149,6 @@ type Helpers =
             finally
                 pool.Return(buffer)
 
-    static member withNonNullDoublesScratch (values: value[], f: DoubleSpanScratchFunc<'R>) : 'R =
-        let cap = Helpers.flattenedLength values
-        if cap = 0 then
-            f.Invoke(ReadOnlySpan<float>.Empty, Span<float>.Empty)
-        elif cap <= Helpers.StackThreshold then
-            let span = SpanHelpers.stackalloc<float> cap
-            let n = Helpers.fillNonNullDoubles(values, span)
-
-            let scratch =
-                if n = 0 then Span<float>.Empty
-                else SpanHelpers.stackalloc<float> n
-
-            f.Invoke(span.Slice(0, n), scratch)
-        else
-            let pool = ArrayPool<float>.Shared
-            let buffer = pool.Rent(cap)
-            let scratchBuffer = pool.Rent(cap)
-            try
-                let n = Helpers.fillNonNullDoubles(values, Span<float>(buffer))
-                let s = Span<float>(scratchBuffer, 0, n)
-                f.Invoke(ReadOnlySpan<float>(buffer, 0, n), s)
-            finally
-                pool.Return(buffer)
-                pool.Return(scratchBuffer)
-
     static member withNonNullDoublesMutable (values: value[], f: MutableDoubleSpanFunc<'R>) : 'R =
         let cap = Helpers.flattenedLength values
         if cap = 0 then
