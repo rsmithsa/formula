@@ -31,18 +31,31 @@ module Ast =
             member x.StartPosition = x.StartPosition
             member x.EndPosition = x.EndPosition
 
-    type identifier = Identifier of string
+    type identifier =
+               | Identifier of string
+               | WildcardIdentifier of string
+    with
+               member x.IdentifierValue =
+                   match x with
+                   | Identifier s -> s
+                   | _ -> invalidOp "Not an 'Identifier'"
+
+               member x.Value = match x with | Identifier s | WildcardIdentifier s -> s
+               static member op_Implicit(x: identifier) : string = x.Value
+    
     type value =
                | Number of float
                | Boolean of bool
                | Text of string
                | Nothing
+               | ValueArray of value array
     with
                static member inline op_Implicit(x: float) = Number(x)
                static member inline op_Implicit(x: bool) = Boolean(x)
                static member inline op_Implicit(x: string) = if String.IsNullOrEmpty x then Nothing else Text(x)
                static member inline op_Implicit(x: Nullable<float>) = if x.HasValue then Number(x.GetValueOrDefault()) else Nothing 
                static member inline op_Implicit(x: Nullable<bool>) = if x.HasValue then Boolean(x.GetValueOrDefault()) else Nothing 
+               static member inline op_Implicit(x: value array) = ValueArray(x)
 
                static member op_Equality(a: value, b: value) = a = b
                static member op_Inequality(a: value, b: value) = a <> b
@@ -65,7 +78,7 @@ module Ast =
     type expr =
               | Constant of IAstItem<value>
               | Variable of IAstItem<identifier> * option<IAstItem<expr> * IAstItem<expr>> * option<IAstItem<expr>>
-              | Coalesce of IAstItem<expr> * IAstItem<expr> 
+              | Coalesce of IAstItem<expr> * IAstItem<expr>
               | Negation of IAstItem<expr>
               | Arithmetic of IAstItem<expr> * IAstItem<arithmetic> * IAstItem<expr>
               | Inversion of IAstItem<expr>

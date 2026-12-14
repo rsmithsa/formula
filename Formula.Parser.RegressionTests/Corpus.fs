@@ -27,9 +27,11 @@ type TypedMapVariableProvider(map: Map<string, value>) =
     member _.Lookup name = map.[name]
     member _.LookupRange (name, lower, upper) =
         match lower, upper with
-        | Number a, Number b -> Array.init (int (b - a) + 1) (fun _ -> map.[name])
+        | Number a, Number b -> ValueArray(Array.init (int (b - a) + 1) (fun _ -> map.[name]))
         | _ -> invalidArg "range" "Numeric range expected."
     member _.LookupIndex (name, _index) = map.[name]
+    member _.MatchNames (pattern, collector) =
+        Helpers.collectWildcardMatches map.Keys pattern collector
 
     interface IVariableProvider with
         member this.IsDefined name = this.IsDefined name
@@ -40,6 +42,8 @@ type TypedMapVariableProvider(map: Map<string, value>) =
         member this.LookupRange (name, lower, upper, _sender) = this.LookupRange (name, lower, upper)
         member this.LookupIndex (name, index) = this.LookupIndex (name, index)
         member this.LookupIndex (name, index, _sender) = this.LookupIndex (name, index)
+        member this.MatchNames (pattern, collector) = this.MatchNames (pattern, collector)
+        member this.MatchNames (pattern, collector, _sender) = this.MatchNames (pattern, collector)
 
 /// Build the variable provider named by a case. Unknown names fail loudly.
 let buildVariableProvider (name: string) (variables: Map<string, value>) : IVariableProvider =
@@ -54,13 +58,15 @@ let buildFunctionProvider (name: string) : IFunctionProvider =
     | "default" -> DefaultFunctionProvider.Instance :> IFunctionProvider
     | "financial" -> FinancialFunctionProvider.Instance :> IFunctionProvider
     | "forecast" -> ForecastFunctionProvider.Instance :> IFunctionProvider
+    | "array" -> ArrayFunctionProvider.Instance :> IFunctionProvider
     | "all" ->
         CompositeFunctionProvider(
             [ DefaultFunctionProvider.Instance :> IFunctionProvider
               FinancialFunctionProvider.Instance :> IFunctionProvider
-              ForecastFunctionProvider.Instance :> IFunctionProvider ])
+              ForecastFunctionProvider.Instance :> IFunctionProvider
+              ArrayFunctionProvider.Instance :> IFunctionProvider ])
         :> IFunctionProvider
-    | other -> failwithf "Unknown function provider '%s' (expected 'default', 'financial', 'forecast' or 'all')." other
+    | other -> failwithf "Unknown function provider '%s' (expected 'default', 'financial', 'forecast', 'array' or 'all')." other
 
 let private optString (node: JsonNode) (key: string) =
     match node.[key] with

@@ -18,8 +18,11 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
         dictionary 
         |> Seq.map (|KeyValue|)  
         |> Map.ofSeq
-    
-    new(expressions: System.Collections.Generic.IDictionary<string, IAstItem<expr>>, functionProvider: IFunctionProvider, variableProvider: IVariableProvider) = ExpressionVariableProvider(dictionaryToMap expressions, functionProvider, variableProvider)
+
+    // The map is immutable, so cache its keys once: enumerating Map.Keys allocates per call.
+    let expressionNames = [| for KeyValue(k, _) in expressionMap -> k |]
+
+    new(expressions: System.Collections.Generic.IDictionary<string, IAstItem<expr>>, functionProvider: IFunctionProvider, variableProvider: IVariableProvider) = ExpressionVariableProvider(dictionaryToMap expressions, functionProvider, ?variableProvider = Option.ofObj variableProvider)
 
     new(expressions: System.Collections.Generic.IDictionary<string, string>, functionProvider: IFunctionProvider, variableProvider: IVariableProvider) =
         let expressionMap =
@@ -28,7 +31,7 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
             |> Seq.map (fun (x, y) -> (x, parseFormula y :> IAstItem<expr>))
             |> Map.ofSeq
 
-        ExpressionVariableProvider(expressionMap, functionProvider, variableProvider)
+        ExpressionVariableProvider(expressionMap, functionProvider, ?variableProvider = Option.ofObj variableProvider)
 
     new(expressions: System.Collections.Generic.IDictionary<string, IAstItem<expr>>, functionProvider: IFunctionProvider) = ExpressionVariableProvider(expressions, functionProvider, null)
 
@@ -72,7 +75,7 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
                 | None -> Nothing
             
             match (lower, upper) with
-            | (Number a, Number b) -> Array.init (int(b - a) + 1) (fun x -> result)
+            | (Number a, Number b) -> ValueArray(Array.init (int(b - a) + 1) (fun x -> result))
             | _ -> invalidArg "range" "Numeric range expected."
         | Some v ->
             match this.CompiledExpressions.TryGetValue name with
@@ -83,13 +86,24 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
                     | None -> Nothing
                     
                 match (lower, upper) with
-                | (Number a, Number b) -> Array.init (int(b - a) + 1) (fun x -> result)
+                | (Number a, Number b) -> ValueArray(Array.init (int(b - a) + 1) (fun x -> result))
                 | _ -> invalidArg "range" "Numeric range expected."
             | (false, f) -> v.LookupRange (name, lower, upper, this)
     member this.LookupIndex name index =
         this.Lookup name
+    member this.MatchNames (pattern, collector) =
+        match variableProvider with
+        | None ->
+            Helpers.collectWildcardMatchesFromArray expressionNames pattern collector
+        | Some v ->
+            let distinct = DistinctNameCollector.Rent collector
+            try
+                Helpers.collectWildcardMatchesFromArray expressionNames pattern distinct
+                v.MatchNames (pattern, distinct, this)
+            finally
+                distinct.Release()
 
-    interface IVariableProvider with 
+    interface IVariableProvider with
         member this.IsDefined (name) = this.IsDefined name
         member this.IsDefined (name, sender) = this.IsDefined name
         member this.Lookup (name) = this.Lookup name
@@ -98,3 +112,5 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
         member this.LookupRange (name, lower, upper, sender) = this.LookupRange name lower upper
         member this.LookupIndex (name, index) = this.LookupIndex name index
         member this.LookupIndex (name, index, sender) = this.LookupIndex name index
+        member this.MatchNames (pattern, collector) = this.MatchNames (pattern, collector)
+        member this.MatchNames (pattern, collector, sender) = this.MatchNames (pattern, collector)

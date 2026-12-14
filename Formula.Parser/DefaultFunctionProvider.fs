@@ -28,7 +28,8 @@ type AbsFunction() =
             message <- "ABS expects one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 1 -> true
             | _ ->
                 message <- "ABS expects one argument."
@@ -57,7 +58,8 @@ type SqrtFunction() =
             message <- "SQRT expects one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 1 -> true
             | _ ->
                 message <- "SQRT expects one argument."
@@ -82,7 +84,8 @@ type PiFunction() =
         match isNull input with
         | true -> true
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 -> true
             | _ ->
                 message <- "PI expects no arguments."
@@ -101,7 +104,8 @@ type PowFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        match (Helpers.castToDouble input.[0], Helpers.castToDouble input.[1]) with
+        let values = Helpers.castToDoubles input
+        match (values.[0], values.[1]) with
         | (Some a, Some b) -> Number(a ** b)
         | _ -> Nothing
 
@@ -111,7 +115,8 @@ type PowFunction() =
             message <- "POW expects two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 2 -> true
             | _ ->
                 message <- "POW expects two arguments."
@@ -130,7 +135,8 @@ type ModFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        match (Helpers.castToDouble input.[0], Helpers.castToDouble input.[1]) with
+        let values = Helpers.castToDoubles input
+        match (values.[0], values.[1]) with
         | (Some a, Some b) -> Number(a % b)
         | _ -> Nothing
 
@@ -140,7 +146,8 @@ type ModFunction() =
             message <- "MOD expects two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 2 -> true
             | _ ->
                 message <- "MOD expects two arguments."
@@ -161,7 +168,7 @@ type CountFunction() =
     member this.Execute (input: value[]) =
         match isNull input with
         | true -> Number(0.0)
-        | false -> Number(Array.fold (fun a x -> if x = Nothing then a else a + 1.0) 0.0 input)
+        | false -> Number(Array.fold (fun a x -> if x = Nothing then a else a + 1.0) 0.0 (Helpers.flattenValues input))
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         true
@@ -173,6 +180,10 @@ type CountFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type SumFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length = 0 then Nothing else Number(System.Numerics.Tensors.TensorPrimitives.Sum values))
+
     member this.Name =
         "SUM"
         
@@ -184,8 +195,7 @@ type SumFunction() =
         | false ->
             if input.Length = 0 then Number(0.0)
             else
-                let values = input |> Array.choose Helpers.castToDouble
-                if values.Length = 0 then Nothing else Number(Array.sum values)
+                Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         true
@@ -197,14 +207,17 @@ type SumFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type AvgFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length = 0 then Nothing else Number(System.Numerics.Tensors.TensorPrimitives.Average values))
+
     member this.Name =
         "AVG"
         
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length = 0 then Nothing else Number(Array.average values)
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -212,7 +225,8 @@ type AvgFunction() =
             message <- "AVG expects at least one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 ->
                 message <- "AVG expects at least one argument."
                 false
@@ -279,14 +293,17 @@ type LastFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type MinFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length = 0 then Nothing else Number(System.Numerics.Tensors.TensorPrimitives.Min values))
+
     member this.Name =
         "MIN"
         
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length = 0 then Nothing else Number(Array.min values)
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -294,7 +311,8 @@ type MinFunction() =
             message <- "MIN expects at least one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 ->
                 message <- "MIN expects at least one argument."
                 false
@@ -307,14 +325,17 @@ type MinFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
         
 type MaxFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length = 0 then Nothing else Number(System.Numerics.Tensors.TensorPrimitives.Max values))
+
     member this.Name =
         "MAX"
         
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length = 0 then Nothing else Number(Array.max values)
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -322,7 +343,8 @@ type MaxFunction() =
             message <- "MAX expects at least one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 ->
                 message <- "MAX expects at least one argument."
                 false
@@ -341,7 +363,7 @@ type CoalesceFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let value = input |> Array.tryFind (fun x -> if x = Nothing then false else true)
+        let value = Helpers.flattenValues input |> Array.tryFind (fun x -> if x = Nothing then false else true)
         match value with
         | Some value -> value
         | _ -> Nothing
@@ -352,7 +374,8 @@ type CoalesceFunction() =
             message <- "COALESCE expects at least two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 | 1 ->
                 message <- "COALESCE expects at least two arguments."
                 false
@@ -371,9 +394,10 @@ type IfNullFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        match input.[0] with
-        | Nothing -> input.[1]
-        | _ -> input.[0]
+        let flat = Helpers.flattenValues input
+        match flat.[0] with
+        | Nothing -> flat.[1]
+        | _ -> flat.[0]
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -381,7 +405,8 @@ type IfNullFunction() =
             message <- "IFNULL expects two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 2 -> true
             | _ ->
                 message <- "IFNULL expects two arguments."
@@ -400,12 +425,13 @@ type DivFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
+        let flat = Helpers.flattenValues input
         let defaultValue =
-            match input.Length with
-            | 3 -> input.[2]
+            match flat.Length with
+            | 3 -> flat.[2]
             | _ -> Number(0.0)
  
-        match (Helpers.castToDouble input.[0], Helpers.castToDouble input.[1]) with
+        match (Helpers.castToDouble flat.[0], Helpers.castToDouble flat.[1]) with
         | (Some a, Some b) -> if b <> 0 then Number(a / b) else defaultValue
         | _ -> defaultValue
 
@@ -415,7 +441,8 @@ type DivFunction() =
             message <- "DIV expects two or three arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 2 | 3 -> true
             | _ ->
                 message <- "DIV expects two or three arguments."
@@ -434,7 +461,8 @@ type SumProductFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let l, r = input |> Array.splitAt (input.Length / 2)
+        let flat = Helpers.flattenValues input
+        let l, r = flat |> Array.splitAt (flat.Length / 2)
         let sp =
             fun (x: value) (y: value) ->
                 match (Helpers.castToDouble x, Helpers.castToDouble y) with
@@ -450,7 +478,8 @@ type SumProductFunction() =
             message <- "SUMPRODUCT expects an even non-zero number of arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | x when x > 0 && x % 2 = 0 -> true
             | _ ->
                 message <- "SUMPRODUCT expects an even non-zero number of arguments."
@@ -463,21 +492,25 @@ type SumProductFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type MedianFunction() =
+    static let impl =
+        MutableDoubleSpanFunc(fun values ->
+            System.MemoryExtensions.Sort values
+            if values.Length = 0 then
+                Nothing
+            elif values.Length % 2 = 1 then
+                Number(values.[values.Length / 2])
+            else
+                let a = values.[values.Length / 2 - 1]
+                let b = values.[values.Length / 2]
+                Number((a + b) / 2.0))
+
     member this.Name =
         "MEDIAN"
         
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Seq.choose Helpers.castToDouble |> Seq.sort |> Seq.toArray
-        if values.Length = 0 then
-            Nothing
-        elif values.Length % 2 = 1 then
-            Number(values[values.Length / 2])
-        else
-            let a = values[values.Length / 2 - 1]
-            let b = values[values.Length / 2]
-            Number((a + b) / 2.0)
+        Helpers.withNonNullDoublesMutable(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -485,7 +518,8 @@ type MedianFunction() =
             message <- "MEDIAN expects at least one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 ->
                 message <- "MEDIAN expects at least one argument."
                 false
@@ -498,19 +532,21 @@ type MedianFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type VarianceFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length < 2 then
+                Nothing
+            else
+                let popStdDev = System.Numerics.Tensors.TensorPrimitives.StdDev values
+                Number((popStdDev * popStdDev) * (float values.Length / (float values.Length - 1.0))))
+
     member this.Name =
         "VARIANCE"
-        
+
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length < 2 then
-            Nothing
-        else
-            let mean = Array.average values
-            let sumSquares = values |> Array.sumBy (fun x -> (x - mean) ** 2.0)
-            Number(sumSquares / (float values.Length - 1.0))
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -518,7 +554,8 @@ type VarianceFunction() =
             message <- "VARIANCE expects at least two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 | 1 ->
                 message <- "VARIANCE expects at least two arguments."
                 false
@@ -531,19 +568,21 @@ type VarianceFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type VariancePFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length = 0 then
+                Nothing
+            else
+                let popStdDev = System.Numerics.Tensors.TensorPrimitives.StdDev values
+                Number(popStdDev * popStdDev))
+
     member this.Name =
         "VARIANCEP"
-        
+
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length = 0 then
-            Nothing
-        else
-            let mean = Array.average values
-            let sumSquares = values |> Array.sumBy (fun x -> (x - mean) ** 2.0)
-            Number(sumSquares / float values.Length)
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -551,7 +590,8 @@ type VariancePFunction() =
             message <- "VARIANCEP expects at least one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 ->
                 message <- "VARIANCEP expects at least one argument."
                 false
@@ -564,19 +604,21 @@ type VariancePFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type StDevFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length < 2 then
+                Nothing
+            else
+                let popStdDev = System.Numerics.Tensors.TensorPrimitives.StdDev values
+                Number(popStdDev * sqrt(float values.Length / (float values.Length - 1.0))))
+
     member this.Name =
         "STDEV"
-        
+
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length < 2 then
-            Nothing
-        else
-            let mean = Array.average values
-            let sumSquares = values |> Array.sumBy (fun x -> (x - mean) ** 2.0)
-            Number(sqrt (sumSquares / (float values.Length - 1.0)))
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -584,7 +626,8 @@ type StDevFunction() =
             message <- "STDEV expects at least two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 | 1 ->
                 message <- "STDEV expects at least two arguments."
                 false
@@ -597,19 +640,21 @@ type StDevFunction() =
         member this.Validate (input, message) = this.Validate (input, &message)
 
 type StDevPFunction() =
+    static let impl =
+        DoubleSpanFunc(fun values ->
+            if values.Length = 0 then
+                Nothing
+            else
+                let popStdDev = System.Numerics.Tensors.TensorPrimitives.StdDev values
+                Number(popStdDev))
+
     member this.Name =
         "STDEVP"
-        
+
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = input |> Array.choose Helpers.castToDouble
-        if values.Length = 0 then
-            Nothing
-        else
-            let mean = Array.average values
-            let sumSquares = values |> Array.sumBy (fun x -> (x - mean) ** 2.0)
-            Number(sqrt (sumSquares / float values.Length))
+        Helpers.withNonNullDoubles(input, impl)
 
     member this.Validate (input: value[], [<Out>]message: string byref) =
         match isNull input with
@@ -617,7 +662,8 @@ type StDevPFunction() =
             message <- "STDEVP expects at least one argument."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 ->
                 message <- "STDEVP expects at least one argument."
                 false
