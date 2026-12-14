@@ -102,7 +102,7 @@ module Parser =
     let pidentifier = (wrapPos psimpleidentifier) <|> (wrapPos pescapedidentifier)
 
     let pwildcardidentifier =
-        wrapPos (between (str_ws "{") (str_ws "}") (many1Satisfy ((<>) '}')) <?> "wildcard" |>> WildcardIdentifier)
+        wrapPos (between (str "{") (str_ws "}") (many1Satisfy ((<>) '}')) <?> "wildcard" |>> WildcardIdentifier)
 
     let pexpr, pexprImpl = createParserForwardedToRef()
 

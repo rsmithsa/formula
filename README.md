@@ -7,6 +7,11 @@ A simple extensible formula language for .NET
 - Variables: VariableName OR [Variable Name With Spaces]
   - Ranges: VariableName|LowerExpr:UpperExpr| OR [Variable Name With Spaces]|LowerExpr:UpperExpr|
   - Indices: VariableName|IndexExpr| OR [Variable Name With Spaces]|IndexExpr|
+- Wildcard references: {Pattern} - expands to every variable whose name matches the pattern
+  - The pattern is passed as-is to the variable provider's `MatchNames`, so matching is defined by the provider
+  - The built-in providers support `*` (zero or more characters) and `?` (exactly one character)
+  - Custom `IVariableProvider` implementations can support other pattern syntaxes (e.g. regex, prefixes, tags) - any text except `}` is accepted by the parser and passed through verbatim, including leading/trailing whitespace
+  - Supports indices and ranges: {Pattern}|IndexExpr| OR {Pattern}|LowerExpr:UpperExpr|
 - Constants:
   - Number: 123.0
   - Boolean: true/false
@@ -20,16 +25,65 @@ A simple extensible formula language for .NET
 - (1 + 2) * 3
 - SQRT(16)
 - MyVar * 2
+- SUM({Sales*})
+- AVG({Region?Revenue}|1:12|)
+- SUM(FILTER(">", 100, MyVar|1:12|))
+
+## Function Providers
+- DefaultFunctionProvider - math, aggregation & descriptive statistics
+- FinancialFunctionProvider - financial functions (RATE, XIRR, etc.)
+- ForecastFunctionProvider - forecasting/smoothing functions
+- StochasticFunctionProvider - random number functions (RAND, RANDBETWEEN)
+- ArrayFunctionProvider - array valued functions (FILTER, VMULT)
+- CompositeFunctionProvider - combine multiple providers
 
 ## Usage
 - From C#
-  - CsWrapper.InterpretFormula("Test * 2", new Dictionary<string, double>() { { "Test", 1 } }, DefaultFunctionProvider.Instance)
+  - CsWrapper.InterpretFormula("Test * 2", new MapVariableProvider(new Dictionary<string, double>() { { "Test", 1 } }), DefaultFunctionProvider.Instance)
   - CsWrapper.ParseFormula("Test * 2")
 - From F#
   - Formula.Parser.Parser.parseFormulaString
   - Formula.Parser.Interpreter.interpretFormula
 
+## Upgrading to 2.0
+2.0.0 contains breaking changes for custom provider and function implementations:
+- Targets .NET 10 (previously .NETStandard 2.1)
+- `value` has a new `ValueArray` case - pattern matches over `value` must handle it
+- Function arguments are no longer flattened before being passed to `IFunctionImplementation.Execute`
+  - Each argument is passed as a single `value`; ranges & wildcard references arrive as a `ValueArray`
+  - Use `Helpers.flattenValues` to restore the 1.x behaviour
+- `IVariableProvider`
+  - `LookupRange` returns a single `value` (a `ValueArray`) instead of `value[]`
+  - New `MatchNames` members are required to support wildcard references - push matching names into the supplied `IVariableNameCollector`
+    - The provider decides how a pattern is interpreted; use `CsWrapper.WildcardMatch`/`WildcardMatchIgnoreCase` (or `WildcardMatcher`) for the built-in `*`/`?` behaviour, or implement your own pattern syntax
+- `identifier` has a new `WildcardIdentifier` case
+  - `CsWrapper.ExtractExpressionDependencies`, `ExtractExpressionDependenciesWithRanges` and `ExtractExpressionDependenciesWithPositions` are keyed by `identifier` rather than `string`
+  - Use `CsWrapper.ExtractExpressionDependencies(ast, variableProvider)` to get concrete variable names with wildcards resolved
+
 ## Version History
+
+### 2.0.0
+- Array valued functions & expressions (#30)
+  - New `ValueArray` value type
+  - Array constant calculation/folding support
+  - ArrayFunctionProvider
+    - FILTER - filter values by comparison operator, e.g. FILTER(">", 0, MyVar|1:12|)
+    - VMULT - multiply a set of values by a scalar
+  - Array support for the 1.4.3 descriptive stats functions
+- First class wildcard/pattern variable references e.g. SUM({Sales*})
+  - Pattern matching is delegated to the variable provider, allowing custom pattern syntaxes
+  - Index & range support on wildcard references
+  - Wildcard aware dependency extraction
+  - Fast, zero allocation wildcard matcher (CsWrapper.WildcardMatch / WildcardMatchIgnoreCase)
+- Random number functions - StochasticFunctionProvider (#65)
+  - RAND
+  - RANDBETWEEN
+- Performance & memory improvements
+  - No/low allocation default functions (SUM etc.) using .NET 10 SIMD
+  - Interpreter no longer allocates an array per evaluated node
+- ExpressionVariableProvider null handling fix
+- Target .NET 10
+- See [Upgrading to 2.0](#upgrading-to-20) for breaking changes
 
 ### 1.4.3
 - Descriptive stats functions
