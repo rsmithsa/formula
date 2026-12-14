@@ -234,6 +234,16 @@ type ParserTests () =
             Assert.Fail(msg)
 
     [<TestMethod>]
+    member this.TestParseWildcardPreservesWhitespace () =
+        let result = parseFormulaString "{ V * }"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let expected = { Item = Variable({ Item = WildcardIdentifier(" V * ") }, None, None) } :> IAstItem<expr>
+            Assert.AreEqual(expected, TestHelper.stripPositions ast);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
     member this.TestParseWildcardWithIndex () =
         let result = parseFormulaString "{V*}|1|"
         match result with
