@@ -14,9 +14,6 @@ type ParserException =
 
     val private parserError: ParserError
 
-    new() = { inherit ArgumentException(); parserError = Unchecked.defaultof<ParserError>; }
-    new(message: string) = { inherit ArgumentException(message); parserError = Unchecked.defaultof<ParserError>; }
-    new(message: string, paramName: string) = { inherit ArgumentException(message, paramName); parserError = Unchecked.defaultof<ParserError>; }
-    new(message: string, parserError: ParserError) = { inherit ArgumentException(message); parserError = parserError; }
+    internal new(message: string, parserError: ParserError) = { inherit ArgumentException(message); parserError = parserError; }
 
     member x.ParserError: ParserError = x.parserError

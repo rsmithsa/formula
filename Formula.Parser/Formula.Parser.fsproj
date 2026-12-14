@@ -1,9 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <Version>1.4.3</Version>
+    <Version>2.0.0</Version>
     <Authors>Richard Smith</Authors>
     <Copyright>Richard Smith</Copyright>
     <RepositoryUrl>https://github.com/rsmithsa/formula</RepositoryUrl>
@@ -25,6 +25,10 @@
 	<Compile Include="IFunctionProvider.fs" />
 	<Compile Include="EmptyFunctionProvider.fs" />
 	<Compile Include="ParserException.fs" />
+	<Compile Include="WildcardMatcher.fs" />
+	<Compile Include="PooledNameCollector.fs" />
+	<Compile Include="DistinctNameCollector.fs" />
+	<Compile Include="SpanHelpers.fs" />
     <Compile Include="Helpers.fs" />
     <Compile Include="Newton.fs" />
     <Compile Include="Parser.fs" />
@@ -41,12 +45,15 @@
 	<Compile Include="DefaultFunctionProvider.fs" />
 	<Compile Include="FinancialFunctionProvider.fs" />
 	<Compile Include="ForecastFunctionProvider.fs" />
+	<Compile Include="StochasticFunctionProvider.fs" />
+	<Compile Include="ArrayFunctionProvider.fs" />
 	<Compile Include="CompositeFunctionProvider.fs" />
 	<Compile Include="CsWrapper.fs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="FParsec" Version="1.1.1" />
+    <PackageReference Include="System.Numerics.Tensors" Version="11.0.0" />
   </ItemGroup>
 
 </Project>

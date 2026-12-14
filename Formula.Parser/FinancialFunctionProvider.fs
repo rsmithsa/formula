@@ -30,7 +30,7 @@ type DdbFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input)
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let factor =
             match values.Length with
@@ -46,7 +46,8 @@ type DdbFunction() =
             message <- "DDB expects four or five arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 4 | 5 -> true
             | _ ->
                 message <- "DDB expects four or five arguments."
@@ -65,7 +66,7 @@ type FvFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input.[0..3])
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let pv =
             match values.Length with
@@ -73,8 +74,8 @@ type FvFunction() =
             | _ -> 0.0
 
         let annuityDue =
-            match input.Length with
-            | 5 -> input.[4]
+            match values.Length with
+            | 5 -> Number(values.[4])
             | _ -> Boolean(false)
 
         let fv = values.[2] * ((1.0 + values.[0]) ** values.[1] - 1.0) / values.[0]
@@ -90,7 +91,8 @@ type FvFunction() =
             message <- "FV expects three, four or five arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 3 | 4 | 5 -> true
             | _ ->
                 message <- "FV expects three, four or five arguments."
@@ -109,8 +111,9 @@ type NpvFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let rate = (Helpers.asDoubles(input.[0..0])).[0]
-        let flows = input.[1..] |> Array.choose Helpers.castToDouble
+        let values = Helpers.castToDoubles input
+        let rate = (values.[0..0] |> Array.choose id).[0]
+        let flows = values.[1..] |> Array.choose id
 
         if flows.Length = 0 then Nothing
         else
@@ -125,7 +128,8 @@ type NpvFunction() =
             message <- "NPV expects at least two arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 | 1 ->
                 message <- "NPV expects at least two arguments."
                 false
@@ -145,8 +149,9 @@ type IrrFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let guess = (Helpers.asDoubles(input.[0..0])).[0]
-        let flows = input.[1..] |> Array.choose Helpers.castToDouble |> Array.map Number
+        let values = Helpers.castToDoubles input
+        let guess = (values.[0..0] |> Array.choose id).[0]
+        let flows = values.[1..] |> Array.choose id |> Array.map Number
 
         if flows.Length < 2 then Nothing
         else
@@ -166,7 +171,8 @@ type IrrFunction() =
             message <- "IRR expects at least three arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 | 1 | 2 ->
                 message <- "IRR expects at least three arguments."
                 false
@@ -186,10 +192,11 @@ type MirrFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let params' = Helpers.asDoubles(input.[0..1])
+        let values = Helpers.castToDoubles input
+        let params' = values.[0..1] |> Array.choose id
         let financeRate = params'.[0]
         let reinvestmentRate = params'.[1]
-        let flows = input.[2..] |> Array.choose Helpers.castToDouble
+        let flows = values.[2..] |> Array.choose id
 
         if flows.Length < 2 then Nothing
         else
@@ -223,7 +230,8 @@ type MirrFunction() =
             message <- "MIRR expects at least four arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 0 | 1 | 2 | 3 ->
                 message <- "MIRR expects at least four arguments."
                 false
@@ -242,7 +250,7 @@ type NperFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input.[0..3])
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let rate = values.[0]
         let pmt = values.[1]
@@ -253,8 +261,8 @@ type NperFunction() =
             | _ -> 0.0
 
         let annuityDue =
-            match input.Length with
-            | 5 -> input.[4]
+            match values.Length with
+            | 5 -> Number(values.[4])
             | _ -> Boolean(false)
 
         match values.[0] with
@@ -273,7 +281,8 @@ type NperFunction() =
             message <- "NPER expects three, four or five arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 3 | 4 | 5 -> true
             | _ ->
                 message <- "NPER expects three, four or five arguments."
@@ -292,7 +301,7 @@ type PmtFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input.[0..3])
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let fv =
             match values.Length with
@@ -300,8 +309,8 @@ type PmtFunction() =
             | _ -> 0.0
 
         let annuityDue =
-            match input.Length with
-            | 5 -> input.[4]
+            match values.Length with
+            | 5 -> Number(values.[4])
             | _ -> Boolean(false)
 
         let pvPmt = values.[0] * values.[2] / (1.0 - (1.0 + values.[0]) ** -values.[1])
@@ -320,7 +329,8 @@ type PmtFunction() =
             message <- "PMT expects three, four or five arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 3 | 4 | 5 -> true
             | _ ->
                 message <- "PMT expects three, four or five arguments."
@@ -341,14 +351,14 @@ type IpmtFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input.[0..4])
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let annuityDue =
-            match input.Length with
-            | 6 -> input.[5]
+            match values.Length with
+            | 6 -> Number(values.[5])
             | _ -> Boolean(false)
-        let pmt = pmtImplementation.Execute(Array.append input.[0..0] input.[2..])
-        let fv = fvImplementation.Execute(List.toArray [input.[0]; Number(values.[1] - 1.0); pmt; input.[3]; annuityDue])
+        let pmt = pmtImplementation.Execute(Array.append (values.[0..0] |> Array.map Number) (values.[2..] |> Array.map Number))
+        let fv = fvImplementation.Execute(List.toArray [Number(values.[0]); Number(values.[1] - 1.0); pmt; Number(values.[3]); annuityDue])
 
         match Helpers.castToBool annuityDue with
         | true ->
@@ -363,7 +373,8 @@ type IpmtFunction() =
             message <- "IPMT expects four, five or six arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 4 | 5 | 6 -> true
             | _ ->
                 message <- "IPMT expects four, five or six arguments."
@@ -394,7 +405,8 @@ type PpmtFunction() =
             message <- "PPMT expects four, five or six arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 4 | 5 | 6 -> true
             | _ ->
                 message <- "PPMT expects four, five or six arguments."
@@ -413,7 +425,7 @@ type PvFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input.[0..3])
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let fv =
             match values.Length with
@@ -421,8 +433,8 @@ type PvFunction() =
             | _ -> 0.0
 
         let annuityDue =
-            match input.Length with
-            | 5 -> input.[4]
+            match values.Length with
+            | 5 -> Number(values.[4])
             | _ -> Boolean(false)
 
         let pv = values.[2] * (1.0 - (1.0 + values.[0]) ** -values.[1]) / values.[0]
@@ -438,7 +450,8 @@ type PvFunction() =
             message <- "PV expects three, four or five arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 3 | 4 | 5 -> true
             | _ ->
                 message <- "PV expects three, four or five arguments."
@@ -457,7 +470,7 @@ type RateFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(Array.append input.[0..3] input.[5..5])
+        let values = Helpers.castFilterToNonNullDoubles input
 
         let nper = values.[0]
         let pmt = values.[1]
@@ -468,13 +481,13 @@ type RateFunction() =
             | _ -> 0.0
 
         let annuityDue =
-            match input.Length with
-            | 5 | 6 -> input.[4]
+            match values.Length with
+            | 5 | 6 -> Number(values.[4])
             | _ -> Boolean(false)
 
         let guess =
             match values.Length with
-            | 5 -> values.[4]
+            | 6 -> values.[5]
             | _ -> 0.1
 
         let delta = 0.01
@@ -494,7 +507,8 @@ type RateFunction() =
             message <- "RATE expects three, four, five or six arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 3 | 4 | 5 | 6 -> true
             | _ ->
                 message <- "RATE expects three, four, five or six arguments."
@@ -513,7 +527,7 @@ type SlnFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input)
+        let values = Helpers.castFilterToNonNullDoubles input
 
         Number((values.[0] - values.[1]) / values.[2])
 
@@ -523,7 +537,8 @@ type SlnFunction() =
             message <- "SLN expects three arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 3 -> true
             | _ ->
                 message <- "SLN expects three arguments."
@@ -542,7 +557,7 @@ type SydFunction() =
     member this.IsNonDeterministic = false
 
     member this.Execute (input: value[]) =
-        let values = Helpers.asDoubles(input)
+        let values = Helpers.castFilterToNonNullDoubles input
 
         Number(((values.[0] - values.[1]) * (values.[2] - values.[3] + 1.0) * 2.0) / (values.[2] * (values.[2] + 1.0)))
 
@@ -552,7 +567,8 @@ type SydFunction() =
             message <- "SYD expects four arguments."
             false
         | false ->
-            match input.Length with
+            let flat = Helpers.flattenValues input
+            match flat.Length with
             | 4 -> true
             | _ ->
                 message <- "SYD expects four arguments."

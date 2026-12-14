@@ -20,12 +20,14 @@ type MutableVariableProvider(map: System.Collections.Generic.IDictionary<string,
     member this.LookupRange name lower upper =
         let value = this.KnownVariables.[name]
         match (lower, upper) with
-        | (Number a, Number b) -> Array.init (int(b - a) + 1) (fun x -> Number(value))
+        | (Number a, Number b) -> ValueArray(Array.init (int(b - a) + 1) (fun x -> Number(value)))
         | _ -> invalidArg "range" "Numeric range expected."
     member this.LookupIndex name index =
         this.Lookup name
+    member this.MatchNames (pattern, collector) =
+        Helpers.collectWildcardMatches this.KnownVariables.Keys pattern collector
 
-    interface IVariableProvider with 
+    interface IVariableProvider with
         member this.IsDefined (name) = this.IsDefined name
         member this.IsDefined (name, sender) = this.IsDefined name
         member this.Lookup (name) = this.Lookup name
@@ -34,4 +36,6 @@ type MutableVariableProvider(map: System.Collections.Generic.IDictionary<string,
         member this.LookupRange (name, lower, upper, sender) = this.LookupRange name lower upper
         member this.LookupIndex (name, index) = this.LookupIndex name index
         member this.LookupIndex (name, index, sender) = this.LookupIndex name index
+        member this.MatchNames (pattern, collector) = this.MatchNames (pattern, collector)
+        member this.MatchNames (pattern, collector, sender) = this.MatchNames (pattern, collector)
 

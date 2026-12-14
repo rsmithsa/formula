@@ -15,39 +15,40 @@ module ILCompiler =
     open Formula.Parser
     open Formula.Parser.Ast
 
-    [<AbstractClass; Sealed>]
+    [<AbstractClass; Sealed; System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Placeholder class for generated code.")>]
     type CompiledFormulae private() = class end
     
     let compileFormula<'a> (ast: IAstItem<expr>) =
-        
-        let invalidOperationEx = typeof<InvalidOperationException>.GetConstructor([| typeof<string> |])
-        
         let empty = typeof<value>.GetMethod("Empty", BindingFlags.NonPublic ||| BindingFlags.Static)
         let number = typeof<value>.GetMethod("NewNumber", BindingFlags.Public ||| BindingFlags.Static)
         let boolean = typeof<value>.GetMethod("NewBoolean", BindingFlags.Public ||| BindingFlags.Static)
         let text = typeof<value>.GetMethod("NewText", BindingFlags.Public ||| BindingFlags.Static)
+        let valueArray = typeof<value>.GetMethod("NewValueArray", BindingFlags.Public ||| BindingFlags.Static)
         
         let pow = typeof<Math>.GetMethod("Pow", [| typeof<double>; typeof<double> |])
         
-        let valueProperty = typeof<float option>.GetProperty("Value")
+        let nullableDoubleHasValue = typeof<Nullable<double>>.GetProperty("HasValue").GetGetMethod()
+        let nullableDoubleGetValueOrDefault = typeof<Nullable<double>>.GetMethod("GetValueOrDefault", [||])
         
-        let castToBool = typeof<Helpers>.GetMethod("castToBool", [| typeof<value[]> |])
-        let castToDouble = typeof<Helpers>.GetMethod("castToDouble", [| typeof<value[]> |])
+        let castToBool = typeof<Helpers>.GetMethod("castToBool", [| typeof<value> |])
+        let castToDouble = typeof<Helpers>.GetMethod("castToDouble", [| typeof<value> |])
                     
-        let castToNullableDouble = typeof<Helpers>.GetMethod("castToNullableDouble", [| typeof<value[]> |])
+        let castToNullableDouble = typeof<Helpers>.GetMethod("castToNullableDouble", [| typeof<value> |])
 
-        let arrayConcat = typeof<Helpers>.GetMethod("arrayConcat").MakeGenericMethod(typeof<value>)
-        
-        let equality = typeof<Helpers>.GetMethod("fsEquality").MakeGenericMethod(typeof<value[]>)
-        let inequality = typeof<Helpers>.GetMethod("fsInequality").MakeGenericMethod(typeof<value[]>)
-        let lessThanOrEqual = typeof<Helpers>.GetMethod("fsLessThanOrEqual").MakeGenericMethod(typeof<value[]>)
-        let greaterThanOrEqual = typeof<Helpers>.GetMethod("fsGreaterThanOrEqual").MakeGenericMethod(typeof<value[]>)
-        let lessThan = typeof<Helpers>.GetMethod("fsLessThan").MakeGenericMethod(typeof<value[]>)
-        let greaterThan = typeof<Helpers>.GetMethod("fsGreaterThan").MakeGenericMethod(typeof<value[]>)
+        let equality = typeof<Helpers>.GetMethod("fsEquality").MakeGenericMethod(typeof<value>)
+        let inequality = typeof<Helpers>.GetMethod("fsInequality").MakeGenericMethod(typeof<value>)
+        let lessThanOrEqual = typeof<Helpers>.GetMethod("fsLessThanOrEqual").MakeGenericMethod(typeof<value>)
+        let greaterThanOrEqual = typeof<Helpers>.GetMethod("fsGreaterThanOrEqual").MakeGenericMethod(typeof<value>)
+        let lessThan = typeof<Helpers>.GetMethod("fsLessThan").MakeGenericMethod(typeof<value>)
+        let greaterThan = typeof<Helpers>.GetMethod("fsGreaterThan").MakeGenericMethod(typeof<value>)
 
         let lookup = typeof<IVariableProvider>.GetMethod("Lookup", [| typeof<String> |])
         let lookupIndex = typeof<IVariableProvider>.GetMethod("LookupIndex", [| typeof<String>; typeof<value> |])
         let lookupRange = typeof<IVariableProvider>.GetMethod("LookupRange", [| typeof<String>; typeof<value>; typeof<value> |])
+
+        let expandWildcard = typeof<Helpers>.GetMethod("expandWildcard", [| typeof<IVariableProvider>; typeof<String> |])
+        let expandWildcardIndex = typeof<Helpers>.GetMethod("expandWildcardIndex", [| typeof<IVariableProvider>; typeof<String>; typeof<value> |])
+        let expandWildcardRange = typeof<Helpers>.GetMethod("expandWildcardRange", [| typeof<IVariableProvider>; typeof<String>; typeof<value>; typeof<value> |])
         
         let funcLookup = typeof<IFunctionProvider>.GetMethod("Lookup")
         let funcExecute = typeof<IFunctionImplementation>.GetMethod("Execute")
@@ -62,27 +63,14 @@ module ILCompiler =
         let method = DynamicMethod("CompiledFormula", returnType, parameterTypes, typeof<CompiledFormulae>.Module)
 
         let il = method.GetILGenerator(1024)
-        let fTemp = il.DeclareLocal(typeof<float>)
-        let vTemp = il.DeclareLocal(typeof<value>)
-        let aImm = il.DeclareLocal(typeof<float option>)
-        let bImm = il.DeclareLocal(typeof<float option>)
-        let aBoolImm = il.DeclareLocal(typeof<bool>)
-        let bBoolImm = il.DeclareLocal(typeof<bool>)
-        let arrImm = il.DeclareLocal(typeof<value[]>)
         
-        let argArray = il.DeclareLocal(typeof<value[]>)
-        let curArray = il.DeclareLocal(typeof<value[]>)
-        let nestedArgArray = il.DeclareLocal(typeof<value[][]>)
+        let valueImm = il.DeclareLocal(typeof<value>)
+        let nullableA = il.DeclareLocal(typeof<Nullable<double>>)
+        let nullableB = il.DeclareLocal(typeof<Nullable<double>>)
         
         let rec compileInternal (ast: IAstItem<expr>) =
             
-            let compileConstant constant =
-                il.Emit(OpCodes.Ldc_I4_1)
-                il.Emit(OpCodes.Newarr, typeof<value>)
-                il.Emit(OpCodes.Stloc, curArray)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.Emit(OpCodes.Ldc_I4_0)
-                
+            let rec compileConstant constant =
                 match constant with
                 | Number n ->
                     il.Emit(OpCodes.Ldc_R8, n)
@@ -95,153 +83,137 @@ module ILCompiler =
                     il.EmitCall(OpCodes.Call, text, null)
                 | Nothing ->
                     il.EmitCall(OpCodes.Call, empty, null)
-                
-                il.Emit(OpCodes.Stelem_Ref)
-                il.Emit(OpCodes.Ldloc, curArray)
+                | ValueArray a ->
+                    il.Emit(OpCodes.Ldc_I4, a.Length)
+                    il.Emit(OpCodes.Newarr, typeof<value>)
+                    for i = 0 to a.Length - 1 do
+                        il.Emit(OpCodes.Dup)
+                        il.Emit(OpCodes.Ldc_I4, i)
+                        compileConstant a.[i]
+                        il.Emit(OpCodes.Stelem_Ref)
+                    il.EmitCall(OpCodes.Call, valueArray, null)
 
             let compileVariable variable range index =
-                match variable with
-                | Identifier id ->
-                    match range with
-                    | Some (a, b) ->
+                match range with
+                | Some (a, b) ->
+                    match variable with
+                    | Identifier id ->
                         il.Emit(OpCodes.Ldarg_0)
                         il.Emit(OpCodes.Ldstr, id)
-                        
+
                         compileInternal (a)
-                        il.Emit(OpCodes.Ldc_I4_0)
-                        il.Emit(OpCodes.Ldelem_Ref)
-                        
                         compileInternal (b)
-                        il.Emit(OpCodes.Ldc_I4_0)
-                        il.Emit(OpCodes.Ldelem_Ref)
-                        
+
                         il.EmitCall(OpCodes.Callvirt, lookupRange, null)
-                    | None ->
-                        il.Emit(OpCodes.Ldc_I4_1)
-                        il.Emit(OpCodes.Newarr, typeof<value>)
-                        il.Emit(OpCodes.Stloc, curArray)
-                        il.Emit(OpCodes.Ldloc, curArray)
-                        il.Emit(OpCodes.Ldloc, curArray)
-                        il.Emit(OpCodes.Ldc_I4_0)
-                        
-                        match index with
-                        | Some i ->
+                    | WildcardIdentifier pattern ->
+                        il.Emit(OpCodes.Ldarg_0)
+                        il.Emit(OpCodes.Ldstr, pattern)
+
+                        compileInternal (a)
+                        compileInternal (b)
+
+                        il.EmitCall(OpCodes.Call, expandWildcardRange, null)
+                | None ->
+                    match index with
+                    | Some i ->
+                        match variable with
+                        | Identifier id ->
                             il.Emit(OpCodes.Ldarg_0)
                             il.Emit(OpCodes.Ldstr, id)
-                            
+
                             compileInternal (i)
-                            il.Emit(OpCodes.Ldc_I4_0)
-                            il.Emit(OpCodes.Ldelem_Ref)
-                            
+
                             il.EmitCall(OpCodes.Callvirt, lookupIndex, null)
-                        | None ->
+                        | WildcardIdentifier pattern ->
+                            il.Emit(OpCodes.Ldarg_0)
+                            il.Emit(OpCodes.Ldstr, pattern)
+
+                            compileInternal (i)
+
+                            il.EmitCall(OpCodes.Call, expandWildcardIndex, null)
+                    | None ->
+                        match variable with
+                        | Identifier id ->
                             il.Emit(OpCodes.Ldarg_0)
                             il.Emit(OpCodes.Ldstr, id)
                             il.EmitCall(OpCodes.Callvirt, lookup, null)
-                        
-                        il.Emit(OpCodes.Stelem_Ref)
+                        | WildcardIdentifier pattern ->
+                            il.Emit(OpCodes.Ldarg_0)
+                            il.Emit(OpCodes.Ldstr, pattern)
+                            il.EmitCall(OpCodes.Call, expandWildcard, null)
 
-            let compileCoalesce a b = 
+            let compileCoalesce a b =
                 let ret = il.DefineLabel()
                 let nullish = il.DefineLabel()
-                let ex = il.DefineLabel()
                 
                 compileInternal (a)
+                il.Emit(OpCodes.Stloc, valueImm)
+                il.Emit(OpCodes.Ldloc, valueImm)
 
-                il.Emit(OpCodes.Dup)
-                il.Emit(OpCodes.Stloc, arrImm)
-                il.Emit(OpCodes.Ldlen)
-                il.Emit(OpCodes.Ldc_I4_1)
-                il.Emit(OpCodes.Bne_Un, ex)
-
-                il.Emit(OpCodes.Ldloc, arrImm)
-                il.Emit(OpCodes.Ldc_I4_0)
-                il.Emit(OpCodes.Ldelem_Ref)
                 il.EmitCall(OpCodes.Call, empty, null)
                 il.Emit(OpCodes.Beq, nullish)
 
-                il.Emit(OpCodes.Ldloc, arrImm)
+                il.Emit(OpCodes.Ldloc, valueImm)
                 il.Emit(OpCodes.Br, ret)
         
                 il.MarkLabel(nullish)
                 compileInternal (b)
-                il.Emit(OpCodes.Br, ret)
-                
-                il.MarkLabel(ex)
-                il.Emit(OpCodes.Ldstr, "Unable to coalesce multiple values.")
-                il.Emit(OpCodes.Newobj, invalidOperationEx)
-                il.Emit(OpCodes.Throw)
 
                 il.MarkLabel(ret)
             
             let compileNegation negation = 
-                let store = il.DefineLabel()
+                let ret = il.DefineLabel()
                 let notNull = il.DefineLabel()
                 
                 compileInternal (negation)
+                il.EmitCall(OpCodes.Call, castToNullableDouble, null)
+                il.Emit(OpCodes.Stloc, nullableA)
 
-                il.Emit(OpCodes.Stloc, curArray)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.EmitCall(OpCodes.Call, castToDouble, null)
-                il.Emit(OpCodes.Stloc, aImm)
-                il.Emit(OpCodes.Ldloc, aImm)
-                
+                il.Emit(OpCodes.Ldloca, nullableA)
+                il.EmitCall(OpCodes.Call, nullableDoubleHasValue, null)
                 il.Emit(OpCodes.Brtrue, notNull)
                 
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.Emit(OpCodes.Ldc_I4_0)
                 il.EmitCall(OpCodes.Call, empty, null)
-                il.Emit(OpCodes.Br, store)
+                il.Emit(OpCodes.Br, ret)
                 
                 il.MarkLabel(notNull)
-                il.Emit(OpCodes.Ldloc, aImm)
-                il.EmitCall(OpCodes.Call, valueProperty.GetMethod, null)
+                il.Emit(OpCodes.Ldloca, nullableA)
+                il.EmitCall(OpCodes.Call, nullableDoubleGetValueOrDefault, null)
                 il.Emit(OpCodes.Neg)
-                il.Emit(OpCodes.Stloc, fTemp)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.Emit(OpCodes.Ldc_I4_0)
-                il.Emit(OpCodes.Ldloc, fTemp)
                 il.EmitCall(OpCodes.Call, number, null)
                 
-                il.MarkLabel(store)
-                il.Emit(OpCodes.Stelem_Ref)
-                il.Emit(OpCodes.Ldloc, curArray)
+                il.MarkLabel(ret)
 
             let compileArithmetic a op b =
-                let store = il.DefineLabel()
+                let ret = il.DefineLabel()
                 let notNull = il.DefineLabel()
                 let nullCase = il.DefineLabel()                
                 
-                compileInternal (b)
-                il.Emit(OpCodes.Stloc, curArray)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.EmitCall(OpCodes.Call, castToDouble, null)
-                il.Emit(OpCodes.Stloc, bImm)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.Emit(OpCodes.Ldloc, bImm)
-
                 compileInternal (a)
-                il.EmitCall(OpCodes.Call, castToDouble, null)
-                il.Emit(OpCodes.Stloc, aImm)
-                il.Emit(OpCodes.Stloc, bImm)
-                il.Emit(OpCodes.Stloc, curArray)
-                
-                il.Emit(OpCodes.Ldloc, aImm)
+                il.EmitCall(OpCodes.Call, castToNullableDouble, null)
+
+                compileInternal (b)
+                il.EmitCall(OpCodes.Call, castToNullableDouble, null)
+
+                il.Emit(OpCodes.Stloc, nullableB)
+                il.Emit(OpCodes.Stloc, nullableA)
+
+                il.Emit(OpCodes.Ldloca, nullableA)
+                il.EmitCall(OpCodes.Call, nullableDoubleHasValue, null)
                 il.Emit(OpCodes.Brfalse, nullCase)
-                il.Emit(OpCodes.Ldloc, bImm)
+                il.Emit(OpCodes.Ldloca, nullableB)
+                il.EmitCall(OpCodes.Call, nullableDoubleHasValue, null)
                 il.Emit(OpCodes.Brtrue, notNull)
-                
+
                 il.MarkLabel(nullCase)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.Emit(OpCodes.Ldc_I4_0)
                 il.EmitCall(OpCodes.Call, empty, null)
-                il.Emit(OpCodes.Br, store)
+                il.Emit(OpCodes.Br, ret)
                 
                 il.MarkLabel(notNull)
-                il.Emit(OpCodes.Ldloc, aImm)
-                il.EmitCall(OpCodes.Call, valueProperty.GetMethod, null)
-                il.Emit(OpCodes.Ldloc, bImm)
-                il.EmitCall(OpCodes.Call, valueProperty.GetMethod, null)
+                il.Emit(OpCodes.Ldloca, nullableA)
+                il.EmitCall(OpCodes.Call, nullableDoubleGetValueOrDefault, null)
+                il.Emit(OpCodes.Ldloca, nullableB)
+                il.EmitCall(OpCodes.Call, nullableDoubleGetValueOrDefault, null)
                 
                 match op with
                 | Add -> il.Emit(OpCodes.Add)
@@ -251,41 +223,21 @@ module ILCompiler =
                 | Modulus -> il.Emit(OpCodes.Rem)
                 | Power -> il.EmitCall(OpCodes.Call, pow, null)
                 
-                il.Emit(OpCodes.Stloc, fTemp)
-                il.Emit(OpCodes.Ldloc, curArray)
-                il.Emit(OpCodes.Ldc_I4_0)
-                il.Emit(OpCodes.Ldloc, fTemp)
                 il.EmitCall(OpCodes.Call, number, null)
                 
-                il.MarkLabel(store)
-                il.Emit(OpCodes.Stelem_Ref)
-                il.Emit(OpCodes.Ldloc, curArray)
+                il.MarkLabel(ret)
 
             let compileInversion inversion =
                 compileInternal (inversion)
 
-                il.Emit(OpCodes.Dup)
-                il.Emit(OpCodes.Dup)
                 il.EmitCall(OpCodes.Call, castToBool, null)
-                il.Emit(OpCodes.Stloc, aBoolImm)
-                il.Emit(OpCodes.Ldc_I4_0)
-                il.Emit(OpCodes.Ldloc, aBoolImm)
                 
                 il.Emit(OpCodes.Ldc_I4_0)
                 il.Emit(OpCodes.Ceq)
                 il.EmitCall(OpCodes.Call, boolean, null)
 
-                il.Emit(OpCodes.Stelem_Ref)
-
             let compileComparison a op b =
                 compileInternal (a)
-                
-                il.Emit(OpCodes.Dup)
-                il.Emit(OpCodes.Dup)
-                il.Emit(OpCodes.Stloc, arrImm)
-                il.Emit(OpCodes.Ldc_I4_0)
-                il.Emit(OpCodes.Ldloc, arrImm)
-                                
                 compileInternal (b)
                 
                 match op with
@@ -298,17 +250,9 @@ module ILCompiler =
                 
                 il.EmitCall(OpCodes.Call, boolean, null)
 
-                il.Emit(OpCodes.Stelem_Ref)
-
             let compileLogical a op b =
                 compileInternal (b)
-
-                il.Emit(OpCodes.Dup)
-                il.Emit(OpCodes.Dup)
                 il.EmitCall(OpCodes.Call, castToBool, null)
-                il.Emit(OpCodes.Stloc, bBoolImm)
-                il.Emit(OpCodes.Ldc_I4_0)
-                il.Emit(OpCodes.Ldloc, bBoolImm)
                 
                 compileInternal (a)
                 il.EmitCall(OpCodes.Call, castToBool, null)
@@ -318,45 +262,22 @@ module ILCompiler =
                 | Or -> il.Emit(OpCodes.Or)
                 il.EmitCall(OpCodes.Call, boolean, null)
 
-                il.Emit(OpCodes.Stelem_Ref)
+            let compileFunction (f: identifier) (args: IAstItem<expr> list) =
+                il.Emit(OpCodes.Ldarg_1)
+                il.Emit(OpCodes.Ldstr, f.IdentifierValue)
+                il.EmitCall(OpCodes.Callvirt, funcLookup, null)
 
-            let compileFunction f (args: IAstItem<expr> list) =
-                match f with
-                | Identifier id ->
-                    il.Emit(OpCodes.Ldc_I4, args.Length)
-                    il.Emit(OpCodes.Newarr, typeof<value[]>)
-                    il.Emit(OpCodes.Stloc, nestedArgArray)
-                    args |> List.iteri (
-                        fun i x ->
-                            il.Emit(OpCodes.Ldloc, nestedArgArray)
-                            compileInternal (x)
-                            il.Emit(OpCodes.Stloc, arrImm)
-                            il.Emit(OpCodes.Stloc, nestedArgArray)
+                il.Emit(OpCodes.Ldc_I4, args.Length)
+                il.Emit(OpCodes.Newarr, typeof<value>)
+                args |> List.iteri (
+                    fun i x ->
+                        il.Emit(OpCodes.Dup)
+                        il.Emit(OpCodes.Ldc_I4, i)
+                        compileInternal(x)
+                        il.Emit(OpCodes.Stelem_Ref)
+                )
 
-                            il.Emit(OpCodes.Ldloc, nestedArgArray)
-                            il.Emit(OpCodes.Ldc_I4, i)
-                            il.Emit(OpCodes.Ldloc, arrImm)
-                            il.Emit(OpCodes.Stelem_Ref)
-                    )
-                    il.Emit(OpCodes.Ldloc, nestedArgArray)
-                    il.EmitCall(OpCodes.Call, arrayConcat, null)
-                    il.Emit(OpCodes.Stloc, argArray)
-
-                    il.Emit(OpCodes.Ldarg_1)
-                    il.Emit(OpCodes.Ldstr, id)
-                    il.EmitCall(OpCodes.Callvirt, funcLookup, null)
-                    il.Emit(OpCodes.Ldloc, argArray)
-                    il.EmitCall(OpCodes.Callvirt, funcExecute, null)
-                    il.Emit(OpCodes.Stloc, vTemp)
-
-                    il.Emit(OpCodes.Ldc_I4_1)
-                    il.Emit(OpCodes.Newarr, typeof<value>)
-                    il.Emit(OpCodes.Stloc, curArray)
-                    il.Emit(OpCodes.Ldloc, curArray)
-                    il.Emit(OpCodes.Ldc_I4_0)
-                    il.Emit(OpCodes.Ldloc, vTemp)
-                    il.Emit(OpCodes.Stelem_Ref)
-                    il.Emit(OpCodes.Ldloc, curArray)
+                il.EmitCall(OpCodes.Callvirt, funcExecute, null)
 
             let compileBranch cond a b =
                 let ret = il.DefineLabel()

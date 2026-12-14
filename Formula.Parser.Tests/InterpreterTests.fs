@@ -300,7 +300,7 @@ type InterpreterTests () =
         match result with
         | Success (ast, userState, endPos) ->
             let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
-            let expected = Helpers.castToDouble((DefaultFunctionProvider.Instance.Lookup "SUM").Execute (List.toArray [(DefaultFunctionProvider.Instance.Lookup "SUM").Execute (Array.concat [ [| Number(1.0 + 42.0) |]; varMap.LookupRange "MyVar" (Number(1.0)) (Number(10.0))]); Number(1.0)]))
+            let expected = Helpers.castToDouble((DefaultFunctionProvider.Instance.Lookup "SUM").Execute (List.toArray [(DefaultFunctionProvider.Instance.Lookup "SUM").Execute ([| Number(1.0 + 42.0); varMap.LookupRange "MyVar" (Number(1.0)) (Number(10.0)) |]); Number(1.0)]))
             Assert.AreEqual(expected, value);
         | Failure (msg, error, userState) ->
             Assert.Fail(msg)
@@ -311,7 +311,7 @@ type InterpreterTests () =
         match result with
         | Success (ast, userState, endPos) ->
             let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
-            let expected = Helpers.castToDouble((DefaultFunctionProvider.Instance.Lookup "SUM").Execute (Array.concat [ [| Number(1.0 + 42.0) |]; varMap.LookupRange "MyVar" (Number(1.0)) (Number(10.0))]))
+            let expected = Helpers.castToDouble((DefaultFunctionProvider.Instance.Lookup "SUM").Execute ([| Number(1.0 + 42.0); varMap.LookupRange "MyVar" (Number(1.0)) (Number(10.0)) |]))
             Assert.AreEqual(expected, value);
         | Failure (msg, error, userState) ->
             Assert.Fail(msg)
@@ -527,5 +527,55 @@ type InterpreterTests () =
         | Success (ast, userState, endPos) ->
             let value = interpretFormula ast MapVariableProvider.Empty DefaultFunctionProvider.Instance
             Assert.AreEqual(Some(42.0), value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestInterpretWildcard () =
+        let result = parseFormulaString "SUM({V*})"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
+            Assert.AreEqual(Some(48.0), value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestInterpretWildcardNoMatch () =
+        let result = parseFormulaString "SUM({Z*})"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
+            Assert.AreEqual(None, value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestInterpretWildcardWithIndex () =
+        let result = parseFormulaString "SUM({V*}|1|)"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
+            Assert.AreEqual(Some(48.0), value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestInterpretWildcardWithRange () =
+        let result = parseFormulaString "SUM({V*}|1:20|)"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
+            Assert.AreEqual(Some(960.0), value);
+        | Failure (msg, error, userState) ->
+            Assert.Fail(msg)
+
+    [<TestMethod>]
+    member this.TestInterpretWildcardWithRange2 () =
+        let result = parseFormulaString "SUM({V*}|1:1|)"
+        match result with
+        | Success (ast, userState, endPos) ->
+            let value = interpretFormula ast varMap DefaultFunctionProvider.Instance
+            Assert.AreEqual(Some(48.0), value);
         | Failure (msg, error, userState) ->
             Assert.Fail(msg)

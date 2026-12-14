@@ -12,24 +12,6 @@ module FunctionValidator =
     
     open Formula.Parser.Ast
     
-    let private mockVariableProvider = {
-        new IVariableProvider with 
-            member this.IsDefined (name) = true
-            member this.IsDefined (name, sender) = true
-            member this.Lookup (name) = Number(0.0)
-            member this.Lookup (name, sender) = Number(0.0)
-            member this.LookupRange (name, lower, upper) =
-                match (lower, upper) with
-                | (Number a, Number b) -> Array.init (int(b - a) + 1) (fun x -> Number(0.0))
-                | _ -> [| Number(0.0) |]
-            member this.LookupRange (name, lower, upper, sender) =
-                match (lower, upper) with
-                | (Number a, Number b) -> Array.init (int(b - a) + 1) (fun x -> Number(0.0))
-                | _ -> [| Number(0.0) |]
-            member this.LookupIndex (name, index) = Number(0.0)
-            member this.LookupIndex (name, index, sender) = Number(0.0)
-    }
-    
     let rec validateFunctions (ast: IAstItem<expr>) (functions: IFunctionProvider) errors =
         
         match ast.Item with
@@ -56,16 +38,15 @@ module FunctionValidator =
         | Logical (a, op, b) ->
             validateFunctions b functions (validateFunctions a functions errors)
         | Function (f, args) ->
-            match f.Item with
-            | Identifier id ->
-                let item =
-                    match f with
-                    | :? IPositionedAstItem<identifier> as positionedAstItem -> positionedAstItem
-                    | _ -> { Item = f.Item; StartPosition = Position("", -1L, -1L, -1L); EndPosition = Position("", -1L, -1L, -1L) } :> IPositionedAstItem<identifier>
-                match functions.IsDefined id with
-                | true ->
-                    // TODO Validate parameter counts? Non-deterministic though?
-                    (args |> List.map (fun a -> validateFunctions a functions errors) |> List.concat) @ errors
-                | false -> ($"Unknown function: {id}", item)::errors
+            let id = f.Item.IdentifierValue
+            let item =
+                match f with
+                | :? IPositionedAstItem<identifier> as positionedAstItem -> positionedAstItem
+                | _ -> { Item = f.Item; StartPosition = Position("", -1L, -1L, -1L); EndPosition = Position("", -1L, -1L, -1L) } :> IPositionedAstItem<identifier>
+            match functions.IsDefined id with
+            | true ->
+                // TODO Validate parameter counts? Non-deterministic though?
+                (args |> List.map (fun a -> validateFunctions a functions errors) |> List.concat) @ errors
+            | false -> ($"Unknown function: {id}", item)::errors
         | Branch (cond, a, b) ->
             validateFunctions b functions (validateFunctions a functions (validateFunctions cond functions errors))

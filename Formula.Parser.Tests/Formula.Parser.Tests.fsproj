@@ -1,7 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
 
     <IsPackable>false</IsPackable>
 
@@ -9,7 +9,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute" />
+  </ItemGroup>
+	
+  <ItemGroup>
     <Compile Include="TestHelper.fs" />
+    <Compile Include="AstTests.fs" />
+    <Compile Include="EmptyFunctionProviderTests.fs" />
+    <Compile Include="MapVariableProviderTests.fs" />
+    <Compile Include="MutableVariableProviderTests.fs" />
+    <Compile Include="ExpressionVariableProviderTests.fs" />
+    <Compile Include="CompositeVariableProviderTests.fs" />
+    <Compile Include="CompositeFunctionProviderTests.fs" />
     <Compile Include="ParserTests.fs" />
     <Compile Include="DependencyExtractorTests.fs" />
     <Compile Include="FunctionValidatorTests.fs" />
@@ -20,12 +31,16 @@
     <Compile Include="DefaultFunctionsTests.fs" />
     <Compile Include="FinancialFunctionsTests.fs" />
     <Compile Include="ForecastFunctionsTests.fs" />
+    <Compile Include="StochasticFunctionsTests.fs" />
+    <Compile Include="ArrayFunctionsTests.fs" />
+    <Compile Include="WildcardMatcherTests.fs" />
+    <Compile Include="VariableNameCollectorTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="16.9.1" />
-    <PackageReference Include="MSTest.TestAdapter" Version="2.2.3" />
-    <PackageReference Include="MSTest.TestFramework" Version="2.2.3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.3.2" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.3.2" />
   </ItemGroup>
 
   <ItemGroup>
