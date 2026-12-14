@@ -22,7 +22,7 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
     // The map is immutable, so cache its keys once: enumerating Map.Keys allocates per call.
     let expressionNames = [| for KeyValue(k, _) in expressionMap -> k |]
 
-    new(expressions: System.Collections.Generic.IDictionary<string, IAstItem<expr>>, functionProvider: IFunctionProvider, variableProvider: IVariableProvider) = ExpressionVariableProvider(dictionaryToMap expressions, functionProvider, variableProvider)
+    new(expressions: System.Collections.Generic.IDictionary<string, IAstItem<expr>>, functionProvider: IFunctionProvider, variableProvider: IVariableProvider) = ExpressionVariableProvider(dictionaryToMap expressions, functionProvider, ?variableProvider = Option.ofObj variableProvider)
 
     new(expressions: System.Collections.Generic.IDictionary<string, string>, functionProvider: IFunctionProvider, variableProvider: IVariableProvider) =
         let expressionMap =
@@ -31,7 +31,7 @@ type ExpressionVariableProvider(expressionMap: Map<string, IAstItem<expr>>, func
             |> Seq.map (fun (x, y) -> (x, parseFormula y :> IAstItem<expr>))
             |> Map.ofSeq
 
-        ExpressionVariableProvider(expressionMap, functionProvider, variableProvider)
+        ExpressionVariableProvider(expressionMap, functionProvider, ?variableProvider = Option.ofObj variableProvider)
 
     new(expressions: System.Collections.Generic.IDictionary<string, IAstItem<expr>>, functionProvider: IFunctionProvider) = ExpressionVariableProvider(expressions, functionProvider, null)
 

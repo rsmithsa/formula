@@ -14,6 +14,13 @@
 	
   <ItemGroup>
     <Compile Include="TestHelper.fs" />
+    <Compile Include="AstTests.fs" />
+    <Compile Include="EmptyFunctionProviderTests.fs" />
+    <Compile Include="MapVariableProviderTests.fs" />
+    <Compile Include="MutableVariableProviderTests.fs" />
+    <Compile Include="ExpressionVariableProviderTests.fs" />
+    <Compile Include="CompositeVariableProviderTests.fs" />
+    <Compile Include="CompositeFunctionProviderTests.fs" />
     <Compile Include="ParserTests.fs" />
     <Compile Include="DependencyExtractorTests.fs" />
     <Compile Include="FunctionValidatorTests.fs" />
