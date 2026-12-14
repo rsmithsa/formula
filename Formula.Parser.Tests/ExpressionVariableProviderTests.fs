@@ -157,9 +157,6 @@ type ExpressionVariableProviderTests () =
             Assert.AreEqual(Number 6.0, p.Lookup "B")
             Assert.IsTrue(p.IsDefined "A")
 
-    // Regression: the dictionary constructors used to pass 'null' positionally into the optional
-    // '?variableProvider' parameter, which F# wraps as 'Some null', so names that aren't expressions
-    // threw NullReferenceException instead of behaving like the primary constructor.
     [<TestMethod>]
     member this.TestDictionaryConstructorsWithoutBackingUnknownName () =
         let fromText = ExpressionVariableProvider(textDict expressions, functions) :> IVariableProvider
