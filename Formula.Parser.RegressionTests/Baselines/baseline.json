@@ -1,6 +1,6 @@
 {
-  "libraryVersion": "2.0.0-alpha004",
-  "generatedUtc": "2026-11-16T08:47:03.4551255Z",
+  "libraryVersion": "2.0.0",
+  "generatedUtc": "2026-12-14T12:59:57.8867896Z",
   "engines": [
     "Interpreter",
     "Interpreter+ConstantFold",
@@ -7208,37 +7208,37 @@
       "caseId": "stdev-const",
       "engine": "Compiler",
       "kind": "value",
-      "value": 2
+      "value": 1.9999999999999998
     },
     {
       "caseId": "stdev-const",
       "engine": "Compiler+ConstantFold",
       "kind": "value",
-      "value": 2
+      "value": 1.9999999999999998
     },
     {
       "caseId": "stdev-const",
       "engine": "ILCompiler",
       "kind": "value",
-      "value": 2
+      "value": 1.9999999999999998
     },
     {
       "caseId": "stdev-const",
       "engine": "ILCompiler+ConstantFold",
       "kind": "value",
-      "value": 2
+      "value": 1.9999999999999998
     },
     {
       "caseId": "stdev-const",
       "engine": "Interpreter",
       "kind": "value",
-      "value": 2
+      "value": 1.9999999999999998
     },
     {
       "caseId": "stdev-const",
       "engine": "Interpreter+ConstantFold",
       "kind": "value",
-      "value": 2
+      "value": 1.9999999999999998
     },
     {
       "caseId": "stdev-range",
